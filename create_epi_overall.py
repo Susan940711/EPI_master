@@ -124,7 +124,7 @@ ALOD_CUMMU_COLUMNS = [
     "Indicator",
     "Annual Target",
     "Annual U1 Male",
-    "Annaul U1 Female",
+    "Annual U1 Female",
     "Annual 1-5 Male",
     "Annual 1-5 Female",
     "indicator",
@@ -243,6 +243,10 @@ def build_cumulative_frame(source_path: Path, sheet_name: str) -> pd.DataFrame:
 
 def build_alod_cummu_frame(source_path: Path, sheet_name: str, source_is_kd_hw: bool) -> pd.DataFrame:
     df = normalize_columns(read_sheet(source_path, sheet_name))
+    if "Annaul U1 Female" in df.columns:
+        if "Annual U1 Female" in df.columns:
+            raise ValueError(f"Sheet {sheet_name!r} in {source_path} has both annual U1 female columns")
+        df = df.rename(columns={"Annaul U1 Female": "Annual U1 Female"})
     if "Period" in df.columns:
         df = df.rename(columns={"Period": "Year"})
     if "indicator" in df.columns and source_is_kd_hw:
