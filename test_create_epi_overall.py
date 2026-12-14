@@ -112,5 +112,41 @@ class CumulativePopulationColumnsTest(unittest.TestCase):
         self.assertEqual(result.loc[0, "1-4 population"], 137)
 
 
+class AnnualFemaleColumnTest(unittest.TestCase):
+    def test_correct_and_legacy_headers_reach_master_output(self):
+        sources = [
+            ("PRF", "Annual U1 Female", 684, False),
+            ("KDHW", "Annaul U1 Female", 1064, True),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            frames = []
+            for organization, header, value, is_kdhw in sources:
+                path = Path(tmp) / f"{organization}.xlsx"
+                pd.DataFrame([{
+                    "Year": 2026,
+                    "Organization": organization,
+                    "Project Name": "REACH-KK",
+                    "indicator": "At least one dose under 5-yr-old",
+                    header: value,
+                }]).to_excel(path, sheet_name="ALOD_cummu", index=False)
+                frames.append(overall.build_alod_cummu_frame(path, "ALOD_cummu", is_kdhw))
+
+            combined = overall.concat_frames(frames, overall.ALOD_CUMMU_COLUMNS)
+            path = Path(tmp) / "overall.xlsx"
+            combined.to_excel(path, sheet_name="ALOD_cummu", index=False)
+            result = build_cmu_indicator(pd.read_excel(path, sheet_name="ALOD_cummu"))
+
+        female = result[(result["Gender"] == "Female") & (result["AgeGroup"] == "U1")]
+        self.assertEqual(female.set_index("Organization")["value"].to_dict(), {"PRF": 684, "KDHW": 1064})
+        self.assertIn("Annual U1 Female", combined.columns)
+        self.assertNotIn("Annaul U1 Female", combined.columns)
+
+    def test_both_header_spellings_raise_an_error(self):
+        source = pd.DataFrame([{"Annual U1 Female": 1, "Annaul U1 Female": 2}])
+        with patch.object(overall, "read_sheet", return_value=source):
+            with self.assertRaisesRegex(ValueError, "both annual U1 female columns"):
+                overall.build_alod_cummu_frame(Path("source.xlsx"), "ALOD_cummu", False)
+
+
 if __name__ == "__main__":
     unittest.main()
